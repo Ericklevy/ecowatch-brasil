@@ -15,10 +15,28 @@ jobs:
     steps:
       - name: Disparar Coleta de Telemetria e Alertas
         run: |
-          echo "Disparando coleta agendada de telemetria ambiental..."
+          echo "1. Disparando coleta agendada de telemetria ambiental (data-ingestion)..."
           curl -f -X POST "https://data-ingestion.wittytree-8ba02066.brazilsouth.azurecontainerapps.io/api/scheduler/trigger" \
             -H "Content-Type: application/json" \
             --connect-timeout 60 \
             --max-time 120 \
             --retry 3 \
+            --retry-delay 5
+
+          echo ""
+          echo "2. Acordando alert-service para consumir fila do Kafka (Aiven), atualizar Redis (Upstash) e gravar no PostgreSQL (Supabase)..."
+          sleep 15
+          curl -f -s -o /dev/null -w "alert-service HTTP %{http_code}\n" \
+            "https://alert-service.wittytree-8ba02066.brazilsouth.azurecontainerapps.io/api/cache/brasilia" \
+            --connect-timeout 60 \
+            --max-time 120 \
+            --retry 3 \
+            --retry-delay 5
+
+          echo "3. Acordando read-model-service para manter atividade periódica no Supabase PostgreSQL..."
+          curl -f -s -o /dev/null -w "read-model-service HTTP %{http_code}\n" \
+            "https://read-model-service.wittytree-8ba02066.brazilsouth.azurecontainerapps.io/api/emissoes/estados?gas=CH4" \
+            --connect-timeout 60 \
+            --max-time 120 \
+            --retry 2 \
             --retry-delay 5
